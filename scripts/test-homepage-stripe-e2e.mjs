@@ -324,7 +324,7 @@ async function placeBid(page, accountId, { amount, brand, email, logo }, model =
   } catch (error) {
     const formError = await dialog.locator('[role="alert"], .bid-error').textContent().catch(() => null);
     throw new Error(
-      `Checkout navigation failed at ${page.url()}${formError ? `: ${formError}` : ""}. ${error instanceof Error ? error.message : error}`,
+      `Checkout navigation failed on ${new URL(page.url()).hostname}${formError ? `: ${formError}` : ""}. ${error instanceof Error ? error.message : error}`,
       { cause: error },
     );
   }
@@ -534,9 +534,11 @@ for (const { manualCustomerRefund, model } of [
     assert.match(history, /\$400/);
     assert.match(history, /\$410/);
 
+    await expectEventually("both payment statuses reflect the completed refund and new winner", async () => {
+      const settled = await paymentRows(local, fixture.laptopId);
+      assert.deepEqual(settled.map(row => row.status), ["refunded", "accepted"]);
+    });
     const rows = await paymentRows(local, fixture.laptopId);
-    assert.equal(rows.length, 2);
-    assert.deepEqual(rows.map((row) => row.status), ["refunded", "accepted"]);
     const refunds = await stripe.refunds.list(
       { payment_intent: rows[0].stripe_payment_intent_id, limit: 1 },
       { stripeAccount: fixture.accountId },
