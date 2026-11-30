@@ -7,6 +7,9 @@ import { createServer } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
+import * as THREE from "three";
+import { loadPreset } from "./lib/load-preset-model.mjs";
+import { loadTypeScript } from "./lib/load-typescript.mjs";
 import nextEnv from "@next/env";
 import { createClient } from "@supabase/supabase-js";
 import { chromium } from "playwright-core";
@@ -76,7 +79,14 @@ function sqlString(value) {
   return `'${value.replaceAll("'", "''")}'`;
 }
 
-function createFixture(container, fixtureSlug, model = false) {
+async function createFixture(container, fixtureSlug, model = false) {
+  let surface;
+  if (model) {
+    const { root } = await loadPreset("tesla-cybertruck");
+    const { analyzeModelSurface } = loadTypeScript("lib/surface-analysis.ts", { three: THREE });
+    surface = analyzeModelSurface(root, "car", "tesla-cybertruck").placements.find(spot => spot.region === "Hood");
+    assert.ok(surface, "The calibrated truck has a hood placement");
+  }
   const accountRow = sql(
     container,
     "select stripe_account_id || '|' || slug from public.ba_dev_laptops where stripe_account_id is not null limit 1;",
@@ -105,8 +115,12 @@ function createFixture(container, fixtureSlug, model = false) {
     insert into public.ba_dev_laptop_spots (
       laptop_id, position, name, size, dimensions, opening_bid_cents, min_increment_cents
     )
-    select id, 2, 'Marquee — above the logo', 'L', '9.5 × 5.5 cm', 40000, 1000
+    select id, 2, ${sqlString(surface?.region ?? "Marquee — above the logo")}, 'L', '9.5 × 5.5 cm', 40000, 1000
       from public.ba_dev_laptops where slug = ${sqlString(fixtureSlug)};
+    ${surface ? `update public.ba_dev_laptop_spots
+      set surface_position = ${sqlString(JSON.stringify(surface.position))}::jsonb,
+          surface_normal = ${sqlString(JSON.stringify(surface.normal))}::jsonb
+      where laptop_id = (select id from public.ba_dev_laptops where slug = ${sqlString(fixtureSlug)});` : ""}
     ${model ? `insert into public.ba_dev_campaign_assets
       (laptop_id, asset_type, asset_name, model_storage_path, model_file_name, idempotency_key)
       select id, 'anything', 'Tesla Cybertruck', 'preset:tesla-cybertruck', 'tesla-cybertruck.glb', ${sqlString(randomUUID())}
@@ -296,7 +310,7 @@ async function completeStripeCheckout(page, accountId) {
 }
 
 async function placeBid(page, accountId, { amount, brand, email, logo }, model = false) {
-  if (model) await page.getByRole("button", { name: /^Spot 2, / }).click();
+  if (model) await page.locator("#auction").getByRole("button", { name: /^02 Hood/ }).click();
   else await page.locator(".lid-spot--2").click();
   const dialog = model ? page.locator('form:has(input[name="brandName"])') : page.locator("dialog[open]");
   await dialog.locator('input[type="number"]').fill(String(amount));
@@ -393,7 +407,7 @@ for (const { manualCustomerRefund, model } of [
   // NEXT_PUBLIC_* values are frozen during build, not at next start.
   await buildLocalApp({ ...localAppEnvironment(local), STRIPE_SECRET_KEY: stripeKey });
   const container = databaseContainer();
-  const fixture = createFixture(container, fixtureSlug, model);
+  const fixture = await createFixture(container, fixtureSlug, model);
   const port = await reservePort();
   const baseUrl = `http://127.0.0.1:${port}`;
   let listener;
