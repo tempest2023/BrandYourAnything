@@ -1,3 +1,4 @@
+import type { PhotoRect } from "@/lib/photo-placement";
 export const MIN_SURFACE_SPOTS = 1;
 export const MAX_SURFACE_SPOTS = 20;
 
@@ -24,6 +25,7 @@ export type SpotLayoutItem = {
   dimensions: string;
   openingBidCents: number;
   logoCover?: true;
+  photoRect?: PhotoRect;
   position?: SurfaceVector;
   normal?: SurfaceVector;
 };

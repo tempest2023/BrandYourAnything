@@ -223,7 +223,7 @@ export function BrandAnythingSource({
           type="button"
           onClick={openPhotoGuide}
         >
-          <span>02</span><strong>I only have photos</strong><small>Create the model privately with Codex <i aria-hidden="true">↗</i></small>
+          <span>02</span><strong>Build a 3D model from photos</strong><small>Create the model privately with Codex <i aria-hidden="true">↗</i></small>
         </button>
       </div>
 

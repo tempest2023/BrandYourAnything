@@ -13,7 +13,7 @@ import {
   type AuctionPublishErrorCode,
 } from "@/lib/auction-api-errors";
 import { MAX_BID_AMOUNT_USD, MIN_BID_AMOUNT_USD } from "@/lib/bid-limits";
-import { rememberManagedAuction as saveManagedAuction } from "@/lib/managed-auctions";
+import { getOrCreateManagerKey, rememberManagedAuction as saveManagedAuction } from "@/lib/managed-auctions";
 import { preparePublishAttempt, type PublishAttempt } from "@/lib/publish-attempt";
 import { appendLogoCoverSpot } from "@/lib/laptop-layout";
 import type { BrandModelPreview, UploadedBrandModel } from "@/lib/brand-model";
@@ -55,7 +55,6 @@ const DRAFT_STORAGE_KEY = "brand-anything-sell-draft";
 const LEGACY_DRAFT_STORAGE_KEY = "brandmylaptop-sell-draft";
 const PUBLISH_AFTER_AUTH_KEY = "brand-anything-publish-after-auth";
 const PUBLISH_ATTEMPT_STORAGE_KEY = "brand-anything-publish-attempt";
-const MANAGER_KEY_STORAGE_KEY = "brand-anything-auction-manager-key";
 const MANAGED_AUCTION_STORAGE_KEY = "brand-anything-managed-auction";
 const X_COMPOSE_URL = "https://x.com/compose/post";
 const PUBLISH_ERROR_KEYS: Record<AuctionPublishErrorCode, TranslationKey> = {
@@ -68,7 +67,6 @@ const PUBLISH_ERROR_KEYS: Record<AuctionPublishErrorCode, TranslationKey> = {
   invalid_request: "sell.error.invalidRequest",
   publish_failed: "sell.error.publishFailed",
 };
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SHARE_LANGUAGE_LABELS: Record<Locale, string> = {
   en: "English",
   zh: "中文",
@@ -322,14 +320,6 @@ function isSurfaceSpotPlacement(value: unknown): value is SurfaceSpotPlacement {
     && Array.isArray(spot.normal)
     && spot.normal.length === 3
     && spot.normal.every(Number.isFinite);
-}
-
-function getOrCreateManagerKey() {
-  const saved = window.localStorage.getItem(MANAGER_KEY_STORAGE_KEY);
-  if (saved && UUID_PATTERN.test(saved)) return saved;
-  const key = crypto.randomUUID();
-  window.localStorage.setItem(MANAGER_KEY_STORAGE_KEY, key);
-  return key;
 }
 
 async function copyText(text: string) {
@@ -1210,6 +1200,7 @@ export function CreateAuctionForm() {
                     </button>
                   ))}
                 </div>
+                <Link href="/sell/photo" className={styles.photoEntry}><strong>Sell space from a photo</strong><span>Draw placements on a photo of any object →</span></Link>
                 {machine === "tesla" && (
                   <div className={styles.modelPicker} role="group" aria-label="Tesla model">
                     <span>Choose your Tesla</span>

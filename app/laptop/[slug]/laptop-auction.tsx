@@ -3,9 +3,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useI18n } from "@/app/i18n-provider";
+import { PhotoStage } from "@/app/photo-stage";
 import { ModelStage } from "@/app/model-stage";
 import { PreferenceControls } from "@/app/preference-controls";
 import { useCheckoutReturn } from "@/app/use-checkout-return";
@@ -18,7 +20,7 @@ import { getBrandModelFormat } from "@/lib/brand-model";
 import { formatRelativeTime, SPOT_NAME_KEYS } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n";
 import type { AuctionCampaignSnapshot } from "@/lib/campaign-auction";
-import { createSpotLogoCache, stabilizeSpotLogoUrls, type SpotLogoCache } from "@/lib/spot-logo-url";
+import { createSpotLogoCache, stabilizeSpotLogoUrls, SPOT_LOGO_URL_MAX_AGE_MS, type SpotLogoCache } from "@/lib/spot-logo-url";
 import {
   amountFromUsd,
   amountToUsdCents,
@@ -121,7 +123,7 @@ function BidPanel({
   isAnything: boolean;
 }) {
   const { currency, locale, t, setCurrency } = useI18n();
-  const money = (amountUsd: number) => formatCurrency(amountUsd, currency, locale, 0);
+  const money = (amountUsd: number) => formatCurrency(amountUsd, currency, locale, Number.isInteger(amountFromUsd(amountUsd, currency)) ? 0 : 2);
   const maximumDisplayBid = maximumDisplayAmount(MAX_BID_AMOUNT_USD, currency);
   const currencyHasBid = minimumDisplayAmount(spot.minBid, currency) <= maximumDisplayBid;
   const [amount, setAmount] = useState(String(minimumDisplayAmount(spot.minBid, currency)));
@@ -193,10 +195,15 @@ function BidPanel({
 
 export function LaptopAuction({ initialSnapshot }: { initialSnapshot: AuctionCampaignSnapshot }) {
   const { currency, locale, t, formatDate } = useI18n();
-  const money = (amount: number) => formatCurrency(amount, currency, locale, 0);
+  const money = (amount: number) => formatCurrency(amount, currency, locale, Number.isInteger(amountFromUsd(amount, currency)) ? 0 : 2);
   const [snapshot, setSnapshot] = useState(initialSnapshot);
   const { closed, canBid } = useAuctionAvailability(snapshot.campaign);
-  const [selectedSpotId, setSelectedSpotId] = useState(initialSnapshot.spots[0]?.id ?? 1);
+  const spotParam = useSearchParams().get("spot");
+  const [selectedSpotId, setSelectedSpotId] = useState(() => {
+    const first = initialSnapshot.spots[0]?.id ?? 1;
+    if (initialSnapshot.campaign.assetType !== "photo") return first;
+    return initialSnapshot.spots.find(spot => String(spot.id) === spotParam)?.id ?? first;
+  });
   const [backendStatus, setBackendStatus] = useState<"live" | "offline">("live");
   const spotLogoCache = useRef<SpotLogoCache | null>(null);
   if (spotLogoCache.current === null) {
@@ -213,9 +220,20 @@ export function LaptopAuction({ initialSnapshot }: { initialSnapshot: AuctionCam
   );
   const filled = useMemo(() => snapshot.spots.filter((spot) => spot.bids > 0).length, [snapshot.spots]);
   const progress = Math.min(100, Math.round((totalRaised / snapshot.campaign.goal) * 100));
-  const isAnything = snapshot.campaign.assetType === "anything";
+  const isPhoto = snapshot.campaign.assetType === "photo";
+  const isAnything = snapshot.campaign.assetType !== "laptop";
 
+  const heldPhoto = useRef({ url: initialSnapshot.campaign.photoUrl, time: 0 });
   const applySnapshot = useCallback((nextSnapshot: AuctionCampaignSnapshot) => {
+    if (nextSnapshot.campaign.assetType === "photo") {
+      const fresh = nextSnapshot.campaign.photoUrl;
+      const held = heldPhoto.current;
+      if (fresh && held.url && fresh.split("?", 1)[0] === held.url.split("?", 1)[0] && Date.now() - held.time < SPOT_LOGO_URL_MAX_AGE_MS) {
+        nextSnapshot = { ...nextSnapshot, campaign: { ...nextSnapshot.campaign, photoUrl: held.url } };
+      } else {
+        heldPhoto.current = { url: fresh, time: Date.now() };
+      }
+    }
     setSnapshot({ ...nextSnapshot, spots: stabilizeSpotLogoUrls(nextSnapshot.spots, spotLogoCache.current!) });
     setBackendStatus("live");
   }, []);
@@ -262,7 +280,10 @@ export function LaptopAuction({ initialSnapshot }: { initialSnapshot: AuctionCam
           </div>
         </div>
         <div className={styles.lidWrap}>
-          {isAnything && snapshot.campaign.modelUrl ? (
+          {isPhoto ? (
+            snapshot.campaign.photoUrl ? <PhotoStage src={snapshot.campaign.photoUrl} label={snapshot.campaign.assetName}
+              spots={snapshot.spots} selectedId={selectedSpotId} onSelect={setSelectedSpotId} /> : <p role="status">{t("laptop.photoUnavailable")}</p>
+          ) : isAnything && snapshot.campaign.modelUrl ? (
             <ModelStage
               sourceUrl={snapshot.campaign.modelUrl}
               sourceKey={`${snapshot.campaign.assetVersion ?? ""}:${snapshot.campaign.modelUrl.split("?", 1)[0]}`}
@@ -283,7 +304,7 @@ export function LaptopAuction({ initialSnapshot }: { initialSnapshot: AuctionCam
           ) : (
             <LaptopLid spots={snapshot.spots} canBid={canBid} onSelect={(spot) => setSelectedSpotId(spot.id)} />
           )}
-          <p>{isAnything ? t("laptop.orbitObject", { object: snapshot.campaign.assetName }) : t("laptop.tap", { model: snapshot.campaign.objectName })}</p>
+          <p>{isPhoto ? t("laptop.photoPlacementHint", { months: snapshot.campaign.displayMonths ?? "" }) : isAnything ? t("laptop.orbitObject", { object: snapshot.campaign.assetName }) : t("laptop.tap", { model: snapshot.campaign.objectName })}</p>
         </div>
       </header>
 
@@ -308,7 +329,7 @@ export function LaptopAuction({ initialSnapshot }: { initialSnapshot: AuctionCam
               >
                 <span>{String(spot.id).padStart(2, "0")}</span>
                 <p><b>{isAnything ? spot.name : SPOT_NAME_KEYS[spot.id] ? t(SPOT_NAME_KEYS[spot.id]!) : spot.name}</b><small>{spot.size} · {spot.dimensions}</small></p>
-                <strong>{compactMoney(spot.bids > 0 ? spot.bid : spot.minBid, currency, locale)}<small>{closed ? t("laptop.closed") : !canPlaceBid(spot) ? t("common.bidLimitReached") : spot.bids > 0 ? `${spot.bids} ${t("common.bids")}` : t("laptop.opening")}</small></strong>
+                <strong>{isPhoto ? money(spot.bids > 0 ? spot.bid : spot.minBid) : compactMoney(spot.bids > 0 ? spot.bid : spot.minBid, currency, locale)}<small>{closed ? t("laptop.closed") : !canPlaceBid(spot) ? t("common.bidLimitReached") : spot.bids > 0 ? `${spot.bids} ${t("common.bids")}` : t("laptop.opening")}</small></strong>
               </button>
             ))}
           </div>
@@ -337,7 +358,7 @@ export function LaptopAuction({ initialSnapshot }: { initialSnapshot: AuctionCam
             <div><dt>{t("laptop.closes")}</dt><dd suppressHydrationWarning>{formatDate(snapshot.campaign.closesAt)}</dd></div>
           </dl>
         </div>
-        <div className={styles.ownerPhoto}>
+        {!isPhoto && <div className={styles.ownerPhoto}>
           {snapshot.campaign.photoUrl ? (
             <img src={snapshot.campaign.photoUrl} alt={t("laptop.photoAlt", { owner: snapshot.campaign.ownerName, model: snapshot.campaign.objectName })} />
           ) : (
@@ -348,7 +369,7 @@ export function LaptopAuction({ initialSnapshot }: { initialSnapshot: AuctionCam
               <p>{snapshot.campaign.assetName}</p>
             </div>
           )}
-        </div>
+        </div>}
       </section>
 
       <section className={styles.historySection}>

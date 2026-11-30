@@ -3,6 +3,7 @@ import "server-only";
 import { MAX_BID_AMOUNT_CENTS, MIN_BID_AMOUNT_CENTS } from "@/lib/bid-limits";
 import { isSupportedBrandModelFileName } from "@/lib/brand-model";
 import type { CampaignAssetType } from "@/lib/brand-model";
+import { isPhotoRect, overlaps, PHOTO_FILE_LIMIT, RESERVED_PHOTO_ADDRESSES, photoDimensions, type PhotoRect } from "@/lib/photo-placement";
 import { isModelSizeAllowed } from "@/lib/model-upload-claim";
 import {
   MAX_SURFACE_SPOTS,
@@ -45,6 +46,7 @@ export type ParsedAuctionForm = {
   story: string;
   objectName: string;
   assetType: CampaignAssetType;
+  displayMonths?: number;
   assetName: string;
   presetModelId: PresetModelId | null;
   modelStoragePath: string | null;
@@ -99,8 +101,8 @@ function surfaceVector(value: unknown): SurfaceVector | undefined {
 
 function parseSpotLayout(formData: FormData, assetType: CampaignAssetType) {
   const layoutCount = Number(requiredText(formData, "layoutCount", 1, 2));
-  const minimum = assetType === "anything" ? MIN_SURFACE_SPOTS : 6;
-  const maximum = assetType === "anything" ? MAX_SURFACE_SPOTS : 11;
+  const minimum = assetType !== "laptop" ? MIN_SURFACE_SPOTS : 6;
+  const maximum = assetType !== "laptop" ? MAX_SURFACE_SPOTS : 11;
   if (!Number.isInteger(layoutCount) || layoutCount < minimum || layoutCount > maximum
     || (assetType === "laptop" && ![6, 7, 10, 11].includes(layoutCount))) {
     throw new AuctionValidationError("Choose a supported number of brand spots.");
@@ -115,6 +117,7 @@ function parseSpotLayout(formData: FormData, assetType: CampaignAssetType) {
   if (!Array.isArray(parsed) || parsed.length !== layoutCount) {
     throw new AuctionValidationError("The spot layout does not match its spot count.");
   }
+  const rects: PhotoRect[] = [];
   return parsed.map((value, index): SpotLayoutItem => {
     if (!value || typeof value !== "object") throw new AuctionValidationError("A spot layout entry is invalid.");
     const spot = value as Record<string, unknown>;
@@ -123,6 +126,13 @@ function parseSpotLayout(formData: FormData, assetType: CampaignAssetType) {
       || (spot.logoCover !== undefined && spot.logoCover !== true)
       || (expectsLogoCover && (!/^mac\b/i.test(String(formData.get("objectName"))) || spot.size !== "L"))) {
       throw new AuctionValidationError("The logo-cover spot does not match this laptop layout.");
+    }
+    const photoRect = spot.photoRect;
+    if (assetType === "photo") {
+      if (!isPhotoRect(photoRect) || rects.some(rect => overlaps(rect, photoRect)) || spot.position || spot.normal) {
+        throw new AuctionValidationError("Draw separate rectangles within the photograph.");
+      }
+      rects.push(photoRect);
     }
     const position = surfaceVector(spot.position);
     const normal = surfaceVector(spot.normal);
@@ -145,7 +155,8 @@ function parseSpotLayout(formData: FormData, assetType: CampaignAssetType) {
       id: index + 1,
       name,
       size: size as SpotLayoutItem["size"],
-      dimensions,
+      dimensions: assetType === "photo" && isPhotoRect(photoRect) ? photoDimensions(photoRect) : dimensions,
+      ...(assetType === "photo" && isPhotoRect(photoRect) ? { photoRect } : {}),
       openingBidCents: Number(openingBidCents),
       ...(expectsLogoCover ? { logoCover: true as const } : {}),
       ...(position && normal ? { position, normal } : {}),
@@ -162,7 +173,7 @@ export function parseAuctionForm(formData: FormData): ParsedAuctionForm {
   const story = requiredText(formData, "story", 20, 1200);
   const objectName = requiredText(formData, "objectName", 2, 100);
   const assetTypeValue = requiredText(formData, "assetType", 3, 20);
-  const assetType: CampaignAssetType = assetTypeValue === "anything" ? "anything" : "laptop";
+  const assetType: CampaignAssetType = assetTypeValue === "photo" || assetTypeValue === "anything" ? assetTypeValue : "laptop";
   if (assetTypeValue !== assetType) {
     throw new AuctionValidationError("Choose a supported auction object type.");
   }
@@ -221,6 +232,12 @@ export function parseAuctionForm(formData: FormData): ParsedAuctionForm {
 
   const photoValue = formData.get("photo");
   const photo = photoValue instanceof File && photoValue.size > 0 ? photoValue : null;
+  const displayMonths = Number(formData.get("displayMonths"));
+  if (assetType === "photo" && RESERVED_PHOTO_ADDRESSES.includes(slug)) throw new AuctionValidationError("That auction address is reserved.");
+  if (assetType === "photo" && (!photo || photo.size > PHOTO_FILE_LIMIT || formData.getAll("photo").length !== 1
+    || ![6, 12, 24].includes(displayMonths) || modelStoragePath || modelUploadClaim || modelFileName || modelFileSizeText)) {
+    throw new AuctionValidationError("Provide one photo, a display period and photo placements.");
+  }
   if (photo && photo.size > MAX_AUCTION_PHOTO_BYTES) {
     throw new AuctionValidationError("Auction photos must be 5 MB or smaller.");
   }
@@ -237,6 +254,7 @@ export function parseAuctionForm(formData: FormData): ParsedAuctionForm {
     story,
     objectName,
     assetType,
+    ...(assetType === "photo" ? { displayMonths } : {}),
     assetName,
     presetModelId: assetType === "anything" ? presetModel?.id ?? null : null,
     modelStoragePath: assetType === "anything"
