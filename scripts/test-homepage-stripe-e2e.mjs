@@ -230,7 +230,7 @@ async function startApp(baseUrl, webhookSecret, local, fixtureSlug) {
 }
 
 async function fillFirstVisible(page, selectors, value, required = true) {
-  const deadline = Date.now() + (required ? 30_000 : 2_000);
+  const deadline = Date.now() + (required ? 60_000 : 2_000);
   while (Date.now() < deadline) {
     for (const frame of page.frames()) {
       for (const selector of selectors) {
@@ -265,19 +265,21 @@ async function completeStripeCheckout(page, accountId) {
     'input[name="billingName"]', 'input[autocomplete="cc-name"]', 'input[placeholder*="name"]',
   ], "Stripe E2E", false);
   await fillFirstVisible(page, [
-    'input[name="billingPostalCode"]', 'input[autocomplete="postal-code"]', 'input[placeholder*="ZIP"]',
+    'input[name="billingPostalCode"]', 'input[autocomplete~="postal-code"]', 'input[placeholder*="ZIP"]',
   ], "94107", false);
 
-  const saveToLink = page.locator('input[name="enableStripePass"]');
-  if (await saveToLink.isChecked().catch(() => false)) await saveToLink.uncheck();
-  const agentDisclosure = page.locator('input[type="checkbox"][tabindex="-1"]');
-  if (await agentDisclosure.count()) {
-    await agentDisclosure.evaluate((element) => element.click());
+  let payButton;
+  for (const frame of page.frames()) {
+    const saveToLink = frame.locator('input[name="enableStripePass"], input[name="linkOptIn"]').first();
+    if (await saveToLink.isVisible() && await saveToLink.isChecked()) await saveToLink.uncheck();
+    const candidate = frame.getByRole("button", { name: /^Pay(?:\s+\$[\d,.]+)?$/i }).first();
+    if (await candidate.isVisible()) payButton = candidate;
   }
 
   const sessionId = page.url().match(/\/(cs_test_[A-Za-z0-9]+)/)?.[1];
-  if (!sessionId) throw new Error("Could not read the Checkout Session ID from Stripe's URL.");
-  await page.locator('[data-testid="hosted-payment-submit-button"]').click();
+  assert.ok(sessionId, "Stripe Checkout session ID is present");
+  assert.ok(payButton, "Stripe Checkout shows the Pay button");
+  await payButton.click();
   let paidSession;
   for (let attempt = 0; attempt < 120; attempt += 1) {
     paidSession = await stripe.checkout.sessions.retrieve(

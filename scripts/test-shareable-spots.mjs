@@ -183,6 +183,7 @@ test("shareable spots, preview artwork, and owner conversion counts", { timeout:
 
     await t.test("published photo rectangle, structured duration and mobile preview", async () => {
       const slug = "studio-photo-" + suffix;
+      const buyerEmail = `sponsor-${suffix}@example.test`;
       const rect = { x: 0.45, y: 0.34, width: 0.3, height: 0.17 };
       const fields = new FormData();
       for (const [name, value] of Object.entries({
@@ -223,7 +224,7 @@ test("shareable spots, preview artwork, and owner conversion counts", { timeout:
       const form = page.locator("form").filter({ has: page.locator("input[name=brandName]") });
       assert.equal(await form.locator("input[name=logo]").evaluate(el => el.files[0].name), artwork.name);
       await form.locator("input[name=brandName]").fill("Northline");
-      await form.locator("input[name=email]").fill("buyer@example.test");
+      await form.locator("input[name=email]").fill(buyerEmail);
       const checkout = page.waitForResponse(r => r.url().endsWith("/bids/checkout"));
       await form.locator('button[type=submit]').click();
       const created = await checkout;
@@ -231,6 +232,39 @@ test("shareable spots, preview artwork, and owner conversion counts", { timeout:
       await page.locator(".payment-notice--accepted").waitFor();
       const row = (await counts({ api: origin + "/api/auctions/" + slug }))[0];
       assert.deepEqual([row.opens, row.try_ons, row.deposits], [1, 1, 1]);
+      const api = origin + "/api/auctions/" + slug;
+      const closed = await fetch(api + "/manage", { method: "PATCH",
+        headers: { ...manager, "Content-Type": "application/json" }, body: JSON.stringify({ status: "closed" }) });
+      assert.equal(closed.status, 200);
+      const password = randomUUID();
+      const account = await admin.auth.admin.createUser({ email: buyerEmail, email_confirm: true, password });
+      assert.ifError(account.error);
+      try {
+        const buyerClient = createClient(local.apiUrl, local.publishableKey, { auth: { persistSession: false } });
+        const login = await buyerClient.auth.signInWithPassword({ email: buyerEmail, password });
+        assert.ifError(login.error);
+        const buyer = { Authorization: "Bearer " + login.data.session.access_token };
+        const delivery = api + "/delivery";
+        const readDelivery = async () => {
+          const response = await fetch(delivery, { headers: buyer });
+          assert.equal(response.status, 200);
+          return (await response.json()).deliveries[0];
+        };
+        const item = await readDelivery();
+        assert.deepEqual([item.position, item.total, item.deposit], [1, 9000, 1800]);
+        const image = await readFile("public/macbook.webp");
+        for (const [revision, action, actor, body] of [
+          [0, "artwork", buyer, image], [1, "approve", manager], [2, "photo", manager, image], [3, "receive", buyer],
+        ]) {
+          const result = await fetch(delivery + `?spot=1&revision=${revision}&action=${action}`, {
+            method: "POST", headers: { ...actor, ...(body ? { "Content-Type": "image/webp" } : {}) }, body,
+          });
+          assert.equal(result.status, 200, action);
+        }
+        assert.ok((await readDelivery()).received_at);
+      } finally {
+        assert.ifError((await admin.auth.admin.deleteUser(account.data.user.id)).error);
+      }
       await page.setViewportSize({ width: 1280, height: 900 });
     });
 
