@@ -44,6 +44,7 @@ const sections: LegalSection[] = [
         <LegalCallout>
           <p><strong>Private by default:</strong> contact email addresses, Stripe account identifiers, payment details, authentication tokens, and unpublished or rejected creative files are not intentionally displayed on public auction pages.</p>
         </LegalCallout>
+        <p>The delivery page shares the final logo, installation photo and delivery confirmation with the winning bidder and auction owner. We store these records to document fulfillment.</p>
         <p>Do not upload confidential information as a public name, auction description, logo, image, model, website, or other field intended for publication.</p>
       </>
     ),
@@ -119,6 +120,7 @@ export default function PrivacyPolicyPage() {
   return (
     <LegalPage
       documentLabel="PRIVACY"
+      lastUpdated="November 29, 2026"
       title="Privacy Policy"
       summary="Auctions are public; payment and contact details are not. We collect the information needed to publish advertising spaces, run fair bids, and move money safely through Stripe Connect."
       sections={sections}

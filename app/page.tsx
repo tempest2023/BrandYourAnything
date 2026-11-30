@@ -441,7 +441,7 @@ export function AuctionLandingPage({ campaign: initialCampaign, initialSnapshot 
           <h1>{campaign?.title ?? t("home.heroTitle")}</h1>
           <p className="hero-subtitle">{campaign?.tagline ?? t("home.heroSubtitle")}</p>
           <PaymentNotice {...paymentState} />
-          {campaign && (closed || !campaign.paymentsEnabled) && <AuctionStatus closed={closed} />}
+          {campaign && (closed || !campaign.paymentsEnabled) && <AuctionStatus closed={closed} slug={campaign.slug} />}
 
           <div className="funding">
             <div className="funding-row">

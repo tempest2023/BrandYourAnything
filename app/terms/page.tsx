@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { LegalPage, type LegalSection } from "@/app/legal-page";
 import { CONTACT_URL, OPERATOR_NAME, PROJECT_NAME, SOURCE_URL } from "@/lib/legal";
+import { AUTOMATIC_REFUNDS_ENABLED } from "@/lib/refund-policy";
 import { PRESET_MODELS } from "@/lib/preset-models";
 
 export const metadata: Metadata = {
@@ -66,7 +67,7 @@ const sections: LegalSection[] = [
       <>
         <p>Payments and creator payouts are handled through Stripe Connect. By using a connected account or paying through Stripe, you also agree to the applicable <a href="https://stripe.com/legal" target="_blank" rel="noreferrer">Stripe terms</a>. Stripe may require identity, business, bank, tax, or other information before enabling charges or payouts.</p>
         <p>The current platform commission is <strong>10% of the full bid amount, deducted from the 20% deposit</strong>. For a USD 100 bid, Stripe collects a USD 20 deposit and the platform commission is USD 10. Stripe processing, currency-conversion, dispute, refund, and payout fees may also apply. The creator receives the collected deposit after applicable commission, Stripe fees, refunds, reserves, chargebacks, and legally required deductions—not the full bid amount.</p>
-        <p>The current flow collects the deposit when bidding, not just a card authorization. It does not automatically collect the remaining 80% when the auction closes. Confirm any remaining payment and fulfillment arrangements with the creator before bidding. If a paid bid is outbid or cannot be accepted, the Service initiates a deposit refund and returns the platform fee. A refund can remain pending; bank and card processing times are outside our control.</p>
+        <p>The current flow collects the deposit when bidding, not just a card authorization. It does not automatically collect the remaining 80% when the auction closes. Confirm any remaining payment and fulfillment arrangements with the creator before bidding. If a paid bid is outbid or cannot be accepted, {AUTOMATIC_REFUNDS_ENABLED ? "the Service queues its deposit refund for automatic processing and reconciles the platform fee after the refund succeeds." : "our team processes the deposit refund manually through Stripe."} A refund can remain pending; bank and card processing times are outside our control.</p>
         <p>Creators are responsible for their own taxes, invoices, reporting, and connected-account obligations. We or Stripe may delay a payout while investigating fraud, a dispute, a refund request, sanctions risk, or a legal requirement.</p>
       </>
     ),
@@ -154,7 +155,7 @@ export default function TermsOfServicePage() {
   return (
     <LegalPage
       documentLabel="TERMS"
-      lastUpdated="September 13, 2026"
+      lastUpdated="November 29, 2026"
       title="Terms of Service"
       summary="Creators offer real advertising space. Bidders compete for it. The highest valid bid wins at closing, Stripe Connect moves the money, and the platform keeps the commission disclosed in the auction flow."
       sections={sections}

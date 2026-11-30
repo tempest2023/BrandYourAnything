@@ -16,7 +16,7 @@ import styles from "./auth.module.css";
 type AuthPageProps = {
   initialMode: AuthMode;
   emailConfirmed: boolean;
-  nextPath?: "/manage" | null;
+  nextPath?: string | null;
 };
 
 function accountLabel(user: User, fallback = "B") {
@@ -176,8 +176,8 @@ export function AuthPage({ initialMode, emailConfirmed, nextPath }: AuthPageProp
               <AuthForm
                 initialMode={initialMode}
                 ready={ready}
-                oauthRedirectPath={nextPath ? "/auth?next=/manage" : "/auth"}
-                emailRedirectPath={nextPath ? "/auth?next=/manage" : "/auth"}
+                oauthRedirectPath={nextPath ? `/auth?next=${encodeURIComponent(nextPath)}` : "/auth"}
+                emailRedirectPath={nextPath ? `/auth?next=${encodeURIComponent(nextPath)}` : "/auth"}
                 onAuthenticated={handleAuthenticated}
               />
               <p className={styles.legalLine}>

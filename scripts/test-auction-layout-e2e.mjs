@@ -3,6 +3,9 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { createClient } from "@supabase/supabase-js";
 import { chromium } from "playwright-core";
+import * as THREE from "three";
+import { loadPreset } from "./lib/load-preset-model.mjs";
+import { loadTypeScript } from "./lib/load-typescript.mjs";
 import { buildLocalApp, localAppEnvironment, localStack, startLocalApp } from "./lib/local-stack.mjs";
 
 async function assertPaymentCopy(page, model = false) {
@@ -16,6 +19,8 @@ async function assertPaymentCopy(page, model = false) {
     if (!model) await page.locator(".lid-spot--1").click();
     const form = model ? page.locator('form:has(input[name="brandName"])') : page.getByRole("dialog");
     await form.getByText(balance, { exact: false }).waitFor();
+    const refundMode = { en: "manually", zh: "手动处理", es: "de forma manual" }[locale];
+    await form.getByText(refundMode, { exact: false }).waitFor();
     await page.setViewportSize({ width: 390, height: 844 });
     assert.equal(await form.evaluate((element) => element.scrollWidth > element.clientWidth + 1), false, `${locale} payment disclosure must not overflow`);
     if (locale === "en") await page.screenshot({ path: `/tmp/payment-copy-${model ? "3d" : "laptop"}.png` });
@@ -44,7 +49,7 @@ test("published layouts and exhausted bid actions in the real browser", { timeou
   const admin = createClient(local.apiUrl, local.secretKey, { auth: { persistSession: false } });
   // This suite tests rendering and controls, not Stripe network behavior. Actual
   // payment/settlement/refund behavior is covered by test:stripe-e2e.
-  const environment = { ...localAppEnvironment(local), STRIPE_SECRET_KEY: "sk_test_LayoutUiNoNetworkCalls" };
+  const environment = { ...localAppEnvironment(local), STRIPE_SECRET_KEY: "local-ui-placeholder", ENABLE_AUTOMATIC_REFUNDS: "0" };
   await buildLocalApp(environment);
   const app = await startLocalApp(environment);
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true });
@@ -60,7 +65,7 @@ test("published layouts and exhausted bid actions in the real browser", { timeou
     await page.locator('input[autocomplete="current-password"]').fill(password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await page.waitForURL("**/manage");
-    await page.getByRole("heading", { name: "Signed in", exact: true }).waitFor();
+    await page.getByText("Account connected", { exact: true }).waitFor();
     let checkoutRequests = 0;
     page.on("request", (request) => { if (request.url().endsWith("/bids/checkout")) checkoutRequests++; });
     for (const baseCount of [6, 10]) await t.test(`${baseCount} spots plus optional logo cover`, async () => {
@@ -155,11 +160,16 @@ test("published layouts and exhausted bid actions in the real browser", { timeou
     await t.test("real 3D model markers and bid panels honor price/closed states", async () => {
       const slug = "layout-model-" + randomUUID().slice(0, 8); slugs.push(slug);
       const form = new FormData();
+      const { root } = await loadPreset("tesla-cybertruck");
+      const { analyzeModelSurface } = loadTypeScript("lib/surface-analysis.ts", { three: THREE });
+      const tailgate = analyzeModelSurface(root, "car", "tesla-cybertruck").placements.find(p => p.region === "Tailgate / boot");
+      assert.ok(tailgate);
+      const panel = loadTypeScript("lib/surface-spots.ts").surfacePlacementType("L");
       for (const [key, value] of Object.entries({ slug, title: "3D limit regression", tagline: "Local model regression",
         story: "An isolated 3D auction fixture for availability and price boundary tests.", objectName: "Tesla Cybertruck",
         assetType: "anything", assetName: "Tesla Cybertruck", presetModelId: "tesla-cybertruck", layoutCount: "1",
-        spotLayout: JSON.stringify([{ id: 1, name: "Front face", size: "L", dimensions: "Large panel · Up to 60% of the selected region",
-          openingBidCents: 40000, position: [0, 0, 0], normal: [0, 0, 1] }]),
+        spotLayout: JSON.stringify([{ id: 1, name: tailgate.region, size: "L", dimensions: `${panel.label} · ${panel.coverage}`,
+          openingBidCents: 40000, position: tailgate.position, normal: tailgate.normal }]),
         goalCents: "320000", smallOpeningBidCents: "12500", mediumOpeningBidCents: "20000", largeOpeningBidCents: "40000",
         minIncrementCents: "1000", idempotencyKey: randomUUID(), auctionClosesAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
       })) form.set(key, value);
@@ -189,13 +199,15 @@ test("published layouts and exhausted bid actions in the real browser", { timeou
       assert.equal(await page.locator('form button[type="submit"]').count(), 0);
       assert.equal(checkoutRequests, 0);
     });
-    await t.test("terms explain the actual deposit flow without changing the privacy revision", async () => {
+    await t.test("terms and privacy describe deposit handling and private fulfillment records", async () => {
       await page.goto(app.baseUrl + "/terms");
-      await page.getByText("September 13, 2026", { exact: true }).waitFor();
+      await page.getByText("November 29, 2026", { exact: true }).waitFor();
       await page.getByText("10% of the full bid amount, deducted from the 20% deposit", { exact: true }).waitFor();
       await page.getByText("It does not automatically collect the remaining 80% when the auction closes.", { exact: false }).waitFor();
+      await page.getByText("our team processes the deposit refund manually through Stripe.", { exact: false }).waitFor();
       await page.goto(app.baseUrl + "/privacy");
-      await page.getByText("September 4, 2026", { exact: true }).waitFor();
+      await page.getByText("We store these records to document fulfillment.", { exact: false }).waitFor();
+      await page.getByText("November 29, 2026", { exact: true }).waitFor();
     });
   } catch (error) {
     await page.screenshot({ path: "/tmp/auction-layout-failure.png", fullPage: false }).catch(() => {});

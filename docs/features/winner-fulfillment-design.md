@@ -19,3 +19,5 @@ Use a client component under /[slug]/delivery with a server-only route under /ap
 ## Verification and rollout
 
 Apply the additive 2026112903 migration before serving this version. Verify local PostgREST grants and both namespaces. Use isolated random fixture IDs, a genuine local Auth session, real DB/API calls and two browser contexts on port 4313. Exercise deadline/manual close, legacy amounts, sibling-spot isolation, file validation, stale revision approval and terminal state. Capture sanitized screenshots and remove fixtures. No Stripe credentials are needed for this suite.
+
+On a fresh local stack, run `supabase start` from this checkout, then `npm run test:delivery-e2e`. On an existing stack, apply the migration first. The test starts a production build on loopback port 4313, creates temporary confirmed test users, settles synthetic deposits through the local SQL settlement function and removes its auction and users in a finally block. Set `DELIVERY_SCREENSHOTS` to an output directory to capture the seller and buyer views. The checkout-disclosure checks use a dummy key and a local refund-status response. They never submit a Stripe Checkout.

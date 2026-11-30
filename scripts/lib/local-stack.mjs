@@ -54,9 +54,9 @@ export async function buildLocalApp(environment) {
   assert.equal(code, 0, "Local test build failed.");
 }
 
-export async function startLocalApp(environment) {
+export async function startLocalApp(environment, requestedPort = 0) {
   const server = createServer();
-  await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
+  await new Promise((resolve, reject) => { server.once("error", reject); server.listen(requestedPort, "127.0.0.1", resolve); });
   const port = server.address().port;
   await new Promise((resolve) => server.close(resolve));
   const baseUrl = `http://127.0.0.1:${port}`;

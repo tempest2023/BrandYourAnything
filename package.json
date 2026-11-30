@@ -23,7 +23,8 @@
     "test:connect-core": "node --test scripts/test-stripe-connect-core.mjs",
     "test:connect-e2e": "node --test scripts/test-stripe-connect-e2e.mjs",
     "test:surface-core": "node --test scripts/test-surface-placement.mjs",
-    "test:surface-browser": "node --test scripts/test-surface-placement-browser.mjs"
+    "test:surface-browser": "node --test scripts/test-surface-placement-browser.mjs",
+    "test:delivery-e2e": "node --test scripts/test-winner-delivery-e2e.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.4",

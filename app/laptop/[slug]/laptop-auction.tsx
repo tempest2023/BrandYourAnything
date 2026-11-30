@@ -272,7 +272,7 @@ export function LaptopAuction({ initialSnapshot }: { initialSnapshot: AuctionCam
           <h1>{snapshot.campaign.title}</h1>
           <p>{snapshot.campaign.tagline}</p>
           <PaymentNotice {...paymentState} />
-          {(closed || !snapshot.campaign.paymentsEnabled) && <AuctionStatus closed={closed} />}
+          {(closed || !snapshot.campaign.paymentsEnabled) && <AuctionStatus closed={closed} slug={snapshot.campaign.slug} />}
           <div className={styles.heroStats}>
             <span><b>{money(totalRaised)}</b> {t("home.raised")}</span>
             <span><b>{t(snapshot.spots.length === 1 ? "laptop.spotClaimed" : "laptop.spotsClaimed", { filled, count: snapshot.spots.length })}</b></span>

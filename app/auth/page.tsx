@@ -27,7 +27,7 @@ export default async function AuthRoute({ searchParams }: AuthRouteProps) {
   const mode: AuthMode = parameters.mode === "sign-in" ? "sign-in" : "sign-up";
   const confirmed = parameters.confirmed === "1";
 
-  // Only the management destination is supported; never redirect to arbitrary input.
-  const nextPath = parameters.next === "/manage" ? "/manage" : null;
+  const next = parameters.next;
+  const nextPath = typeof next === "string" && (next === "/manage" || /^\/[a-z0-9][a-z0-9_-]{1,46}[a-z0-9_-]\/delivery$/.test(next)) ? next : null;
   return <AuthPage initialMode={mode} emailConfirmed={confirmed} nextPath={nextPath} />;
 }
