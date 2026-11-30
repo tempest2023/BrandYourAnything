@@ -9,6 +9,7 @@ export type Spot = {
   dimensions: string;
   holder: string;
   bid: number;
+  openingBid?: number;
   minBid: number;
   bids: number;
   logoCover?: true;

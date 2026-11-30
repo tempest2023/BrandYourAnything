@@ -14,4 +14,4 @@ An owner-only GET checks the existing recovery-code or signed-in ownership crede
 
 ## Integration and verification
 
-Use migration prefix 2026112902. Keep photo rendering extensible through the placement detail's stage; consume the photo feature's real geometry after its branch is available. Test on loopback with the shared Supabase instance, unique fixture slugs and no external payment calls. Capture the public detail at desktop and mobile widths and the authorized seller view. Clean only records created by the test.
+Use migration prefix 2026112902. Photo listings provide a normalized photoRect and structured displayMonths. Render the full image at its natural aspect ratio and position the artwork by percentage inside that same rectangle. Run the cross-feature acceptance case with SPOT_PHOTO=1 on a combined build. Test on loopback with the shared Supabase instance, unique fixture slugs and no external payment calls. Capture the public detail at desktop and mobile widths and the authorized seller view. Clean only records created by the test.

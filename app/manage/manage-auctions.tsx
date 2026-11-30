@@ -19,6 +19,7 @@ import { auctionPath } from "@/lib/site";
 import { DEFAULT_CONNECT_COUNTRY, STRIPE_CONNECT_COUNTRIES } from "@/lib/stripe-countries";
 import { getSupabaseBrowser, isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
 
+import { SpotActivity } from "./spot-activity";
 import styles from "./manage.module.css";
 
 type AuctionSummary = {
@@ -587,6 +588,7 @@ export function ManageAuctions() {
                       )}
                     </div>
 
+                    <SpotActivity slug={view.auction.slug} token={view.ownedByAccount ? accessToken : null} recoveryCode={view.recoveryCode} />
                     <details className={styles.managementDetails}>
                       <summary><span>Access and auction settings</span><i aria-hidden="true">+</i></summary>
                       <div className={styles.settingsGrid}>

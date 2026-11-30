@@ -150,6 +150,7 @@ export async function getAuctionSnapshot(slug: string): Promise<AuctionCampaignS
       dimensions: spot.dimensions,
       holder: hasBid ? spot.current_bidder_name || "" : "",
       bid: (hasBid ? spot.current_bid_cents! : spot.opening_bid_cents) / 100,
+      openingBid: spot.opening_bid_cents / 100,
       minBid: (hasBid
         ? spot.current_bid_cents! + spot.min_increment_cents
         : spot.opening_bid_cents) / 100,

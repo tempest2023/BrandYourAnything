@@ -5,6 +5,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { SpotPreview } from "@/app/spot-preview";
+import { useSpotPreviewId, selectPreviewSpot } from "@/app/use-spot-preview";
+import { usePreviewFile } from "@/app/use-preview-file";
+import previewStyles from "@/app/spot-preview.module.css";
 import { useI18n } from "@/app/i18n-provider";
 import { ModelStage } from "@/app/model-stage";
 import { PreferenceControls } from "@/app/preference-controls";
@@ -110,12 +114,14 @@ function LaptopLid({ spots, onSelect, canBid }: { spots: Spot[]; onSelect: (spot
 }
 
 function BidPanel({
+  previewFile,
   slug,
   assetVersion,
   spot,
   isAnything,
 }: {
   slug: string;
+  previewFile?: File | null;
   assetVersion?: string;
   spot: Spot;
   isAnything: boolean;
@@ -125,7 +131,8 @@ function BidPanel({
   const maximumDisplayBid = maximumDisplayAmount(MAX_BID_AMOUNT_USD, currency);
   const currencyHasBid = minimumDisplayAmount(spot.minBid, currency) <= maximumDisplayBid;
   const [amount, setAmount] = useState(String(minimumDisplayAmount(spot.minBid, currency)));
-  const [logoName, setLogoName] = useState("");
+  const logoInput = usePreviewFile(previewFile);
+  const [logoName, setLogoName] = useState(previewFile?.name ?? "");
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
@@ -179,7 +186,7 @@ function BidPanel({
       </div>
       <label className={styles.logoUpload}>
         {t("common.logo")} <em>{t("common.optional")}</em>
-        <input name="logo" type="file" accept=".png,.jpg,.jpeg,.webp,.svg" onChange={(event) => setLogoName(event.target.files?.[0]?.name ?? "")} />
+        <input name="logo" ref={logoInput} type="file" accept=".png,.jpg,.jpeg,.webp,.svg" onChange={(event) => setLogoName(event.target.files?.[0]?.name ?? "")} />
         <span>{logoName || t("laptop.chooseLogo")}</span>
       </label>
       {errorMessage && <p className={styles.bidError} role="alert">{errorMessage}</p>}
@@ -220,6 +227,12 @@ export function LaptopAuction({ initialSnapshot }: { initialSnapshot: AuctionCam
     setBackendStatus("live");
   }, []);
   const paymentState = useCheckoutReturn(applySnapshot, snapshot.campaign.slug);
+
+  const previewId = useSpotPreviewId();
+  const previewSpot = snapshot.spots.find(spot => spot.id === previewId);
+  const [handoff, setHandoff] = useState<{ id: number; file: File | null; key: number } | null>(null);
+  const bidColumn = useRef<HTMLDivElement>(null);
+  const selectSpot = (id: number) => { setHandoff(null); setSelectedSpotId(id); };
 
   const refresh = useCallback(async () => {
     try {
@@ -275,13 +288,13 @@ export function LaptopAuction({ initialSnapshot }: { initialSnapshot: AuctionCam
                 disabled: !canBid || !canPlaceBid(spot),
               }))}
               selectedSpotId={selectedSpotId}
-              onSelectSpot={setSelectedSpotId}
+              onSelectSpot={selectSpot}
               className={styles.modelHeroStage}
             />
           ) : isAnything ? (
             <p role="status">{t("laptop.modelUnavailable")}</p>
           ) : (
-            <LaptopLid spots={snapshot.spots} canBid={canBid} onSelect={(spot) => setSelectedSpotId(spot.id)} />
+            <LaptopLid spots={snapshot.spots} canBid={canBid} onSelect={(spot) => selectSpot(spot.id)} />
           )}
           <p>{isAnything ? t("laptop.orbitObject", { object: snapshot.campaign.assetName }) : t("laptop.tap", { model: snapshot.campaign.objectName })}</p>
         </div>
@@ -303,8 +316,7 @@ export function LaptopAuction({ initialSnapshot }: { initialSnapshot: AuctionCam
               <button
                 className={spot.id === selectedSpot?.id ? styles.selectedSpot : ""}
                 key={spot.id}
-                disabled={!canBid || !canPlaceBid(spot)}
-                onClick={() => setSelectedSpotId(spot.id)}
+                onClick={() => selectSpot(spot.id)}
               >
                 <span>{String(spot.id).padStart(2, "0")}</span>
                 <p><b>{isAnything ? spot.name : SPOT_NAME_KEYS[spot.id] ? t(SPOT_NAME_KEYS[spot.id]!) : spot.name}</b><small>{spot.size} · {spot.dimensions}</small></p>
@@ -312,11 +324,13 @@ export function LaptopAuction({ initialSnapshot }: { initialSnapshot: AuctionCam
               </button>
             ))}
           </div>
-          <div className={styles.bidColumn}>
+          <div className={styles.bidColumn} ref={bidColumn}>
+            {selectedSpot && <button className={previewStyles.entry} type="button" onClick={() => selectPreviewSpot(selectedSpot.id)}>{t("spot.preview")} · {t("common.spot")} {selectedSpot.id}</button>}
             {selectedSpot && canBid && !canPlaceBid(selectedSpot) && <p role="status">{t("common.bidLimitReached")}</p>}
             {selectedSpot && canBid && canPlaceBid(selectedSpot) && (
               <BidPanel
-                key={`${selectedSpot.id}-${selectedSpot.minBid}-${currency}-${snapshot.campaign.assetVersion ?? ""}`}
+                previewFile={handoff?.id === selectedSpot.id ? handoff.file : null}
+                key={`${handoff?.key ?? 0}-${selectedSpot.id}-${selectedSpot.minBid}-${currency}-${snapshot.campaign.assetVersion ?? ""}`}
                 slug={snapshot.campaign.slug}
                 assetVersion={snapshot.campaign.assetVersion}
                 spot={selectedSpot}
@@ -367,6 +381,14 @@ export function LaptopAuction({ initialSnapshot }: { initialSnapshot: AuctionCam
         )}
       </section>
 
+      {previewSpot && <SpotPreview key={`${snapshot.campaign.slug}-${previewSpot.id}-${snapshot.campaign.assetVersion ?? ""}`}
+        campaign={snapshot.campaign} spot={previewSpot} spots={snapshot.spots} canBid={canBid && canPlaceBid(previewSpot)} closed={closed}
+        onBid={file => {
+          setHandoff({ id: previewSpot.id, file, key: Date.now() });
+          setSelectedSpotId(previewSpot.id);
+          selectPreviewSpot(null);
+          requestAnimationFrame(() => bidColumn.current?.querySelector("input")?.focus());
+        }} />}
       <footer className={styles.footer}>
         <p>{t(isAnything ? "laptop.anythingFooter" : "laptop.wantPage")}</p>
         <Link href="/sell">{t("common.listLaptopArrow")}</Link>
