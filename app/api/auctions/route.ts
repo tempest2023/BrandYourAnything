@@ -1,3 +1,5 @@
+import sharp from "sharp";
+import { PHOTO_PIXEL_LIMIT } from "@/lib/photo-placement";
 import { createHash } from "node:crypto";
 
 import type { AuctionPublishErrorCode } from "@/lib/auction-api-errors";
@@ -72,7 +74,20 @@ export async function POST(request: Request) {
       }
     }
     if (input.photo) {
-      photoStoragePath = await uploadPhoto(input.photo, input.slug, input.idempotencyKey);
+      let photo = input.photo;
+      if (input.assetType === "photo") {
+        // Decode the actual format, honor camera orientation and discard private EXIF metadata.
+        try {
+          const image = sharp(Buffer.from(await photo.arrayBuffer()), { limitInputPixels: PHOTO_PIXEL_LIMIT });
+          const metadata = await image.metadata();
+          if (photo.type !== `image/${metadata.format}` || (metadata.pages ?? 1) !== 1) throw new Error();
+          const bytes = await image.autoOrient().resize({ width: 2560, height: 2560, fit: "inside", withoutEnlargement: true }).webp().toBuffer();
+          photo = new File([new Uint8Array(bytes)], "object.webp", { type: "image/webp" });
+        } catch {
+          throw new AuctionValidationError("Choose a readable still photograph.");
+        }
+      }
+      photoStoragePath = await uploadPhoto(photo, input.slug, input.idempotencyKey);
     }
 
     const result = await createAuction({
@@ -92,6 +107,7 @@ export async function POST(request: Request) {
       minIncrementCents: input.minIncrementCents,
       spotLayout: input.spotLayout,
       assetType: input.assetType,
+      ...(input.displayMonths ? { displayMonths: input.displayMonths } : {}),
       assetName: input.assetName,
       modelStoragePath: input.modelStoragePath,
       modelFileName: input.modelFileName,

@@ -17,6 +17,15 @@ export function isManagerRecoveryCode(value: string) {
   return LEGACY_MANAGER_KEY_PATTERN.test(value) || RECOVERY_CODE_PATTERN.test(value);
 }
 
+export function getOrCreateManagerKey() {
+  const storageKey = "brand-anything-auction-manager-key";
+  const saved = window.localStorage.getItem(storageKey);
+  if (saved && isManagerRecoveryCode(saved)) return saved;
+  const key = crypto.randomUUID();
+  window.localStorage.setItem(storageKey, key);
+  return key;
+}
+
 export function generateManagerRecoveryCode() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   const binary = Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");

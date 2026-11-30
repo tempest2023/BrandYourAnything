@@ -89,6 +89,9 @@ export async function PUT(
     if (error instanceof PublishingAuthenticationError) {
       return Response.json({ error: error.message }, { status: error.status });
     }
+    if (error instanceof Error && error.message === "auction_photo_layout_requires_photo") {
+      return Response.json({ error: "A photo placement needs its original photograph." }, { status: 409 });
+    }
     if (error instanceof Error && error.message === "auction_model_locked_by_bids") {
       return Response.json(
         { error: "This auction already has bids, so its advertised object can no longer be changed." },
