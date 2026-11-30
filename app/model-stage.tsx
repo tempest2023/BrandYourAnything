@@ -34,6 +34,7 @@ export type ModelStageSpot = {
 };
 
 type ModelStageProps = {
+  preview?: { art: HTMLImageElement | null; onRender: (placed: boolean) => void };
   sourceUrl: string;
   sourceKey?: string;
   format?: BrandModelFormat;
@@ -103,6 +104,7 @@ function loadModelSource(
 export function ModelStage({
   sourceUrl,
   sourceKey,
+  preview,
   format,
   label,
   className = "",
@@ -128,6 +130,8 @@ export function ModelStage({
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const { t } = useI18n();
   const [retry, setRetry] = useState(0);
+  const previewRef = useRef(preview);
+  useEffect(() => { previewRef.current = preview; }, [preview]);
   const sourceUrlRef = useRef(sourceUrl);
   const sourceIdentity = sourceKey ?? sourceUrl;
   const resolvedFormat = format || getBrandModelFormat(sourceUrl) || "glb";
@@ -175,7 +179,7 @@ export function ModelStage({
     controls.enablePan = false;
     controls.minDistance = 2.3;
     controls.maxDistance = 8;
-    controls.autoRotate = !editingRef.current;
+    controls.autoRotate = !editingRef.current && !previewRef.current;
     controls.autoRotateSpeed = 0.55;
 
     scene.add(new THREE.HemisphereLight(0xfff8eb, 0x324458, 2.6));
@@ -329,6 +333,9 @@ export function ModelStage({
     const projected = new THREE.Vector3();
     const cameraToPoint = new THREE.Vector3();
     let focusSignature = "";
+    let appliedArt: HTMLImageElement | null = null;
+    let artMaterial: THREE.MeshBasicMaterial | undefined;
+    let artTexture: THREE.CanvasTexture | null = null;
     const render = (timestamp: number) => {
       frame = window.requestAnimationFrame(render);
       timer.update(timestamp);
@@ -337,10 +344,15 @@ export function ModelStage({
       if (editingRef.current) controls.autoRotate = false;
       const selected = spotsRef.current.find(spot => spot.id === selectedSpotIdRef.current);
       const nextFocus = JSON.stringify([selected?.id, selected?.position]);
-      if (nextFocus !== focusSignature && dragId === null && selected?.position && selected.normal) {
+      if (normalizedRoot && nextFocus !== focusSignature && dragId === null && selected?.position && selected.normal) {
         const point = new THREE.Vector3().fromArray(selected.position);
         const normal = new THREE.Vector3().fromArray(selected.normal);
-        if (camera.position.clone().sub(point).normalize().dot(normal) < 0.35) {
+        if (previewRef.current) {
+          controls.target.copy(point);
+          camera.position.copy(point).addScaledVector(normal, 1.6);
+          controls.minDistance = 0.6;
+          camera.lookAt(point);
+        } else if (camera.position.clone().sub(point).normalize().dot(normal) < 0.35) {
           camera.position.copy(point).addScaledVector(normal, 4);
           if (Math.abs(normal.y) < 0.8) camera.position.y += 0.8;
           camera.lookAt(controls.target);
@@ -366,7 +378,38 @@ export function ModelStage({
             decalCache.set(spot.id, { signature, mesh });
           }
           const mesh = decalCache.get(spot.id)?.mesh;
-          if (mesh) (mesh.material as THREE.MeshBasicMaterial).color.setHex(spot.id === selectedSpotIdRef.current ? 0xf47c45 : 0xecc85b);
+          if (mesh && !(mesh.material as THREE.MeshBasicMaterial).map) (mesh.material as THREE.MeshBasicMaterial).color.setHex(spot.id === selectedSpotIdRef.current ? 0xf47c45 : 0xecc85b);
+        }
+      }
+      const preview = previewRef.current;
+      if (normalizedRoot && preview && selected) {
+        const material = decalCache.get(selected.id)?.mesh?.material as THREE.MeshBasicMaterial | undefined;
+        if (appliedArt !== preview.art || artMaterial !== material) {
+          artTexture?.dispose();
+          artTexture = null;
+          artMaterial = material;
+          appliedArt = preview.art;
+          if (material) {
+            if (preview.art) {
+              const canvas = document.createElement("canvas");
+              canvas.width = 660;
+              canvas.height = 400;
+              const context = canvas.getContext("2d");
+              if (context) {
+                const scale = Math.min(660 / preview.art.naturalWidth, 400 / preview.art.naturalHeight);
+                const w = preview.art.naturalWidth * scale;
+                const h = preview.art.naturalHeight * scale;
+                context.drawImage(preview.art, (660 - w) / 2, (400 - h) / 2, w, h);
+                artTexture = new THREE.CanvasTexture(canvas);
+                artTexture.colorSpace = THREE.SRGBColorSpace;
+              }
+            }
+            material.map = artTexture;
+            material.opacity = artTexture ? 1 : 0.65;
+            if (artTexture) material.color.setHex(0xffffff);
+            material.needsUpdate = true;
+          }
+          if (preview.art) preview.onRender(Boolean(artTexture));
         }
       }
       renderer.render(scene, camera);
@@ -404,6 +447,7 @@ export function ModelStage({
       window.removeEventListener("pointercancel", cancelDrag);
       window.removeEventListener("blur", cancelDrag);
       dragSpotRef.current = null;
+      artTexture?.dispose();
       clearDecals();
       controls.dispose();
 
@@ -435,7 +479,7 @@ export function ModelStage({
       {status === "ready" && (
         <span className={styles.orbitHint}>{editing ? "Drag a number to move it · drag the model to orbit" : "Drag to orbit · scroll to zoom"}</span>
       )}
-      {spots.map((spot, index) => {
+      {!preview?.art && spots.map((spot, index) => {
         const fallback = MARKER_POSITIONS[index % MARKER_POSITIONS.length];
         const claimed = (spot.bids ?? 0) > 0;
         return (

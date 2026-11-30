@@ -237,6 +237,8 @@ try {
     .eq("id", result.auctionId);
   assert.ifError(ready.error);
   await visitor.goto(base + "/" + slug + "?spot=2");
+  await visitor.getByRole("dialog").getByRole("heading", { name: "Saucer rim" }).waitFor();
+  await visitor.keyboard.press("Escape");
   assert.equal(
     await visitor.getByRole("button", { name: "Spot 2, Saucer rim" }).getAttribute("aria-pressed"),
     "true",
