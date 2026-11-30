@@ -6,6 +6,10 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AccountNav } from "@/app/auth/account-nav";
+import { SpotPreview } from "@/app/spot-preview";
+import { useSpotPreviewId, selectPreviewSpot } from "@/app/use-spot-preview";
+import { usePreviewFile } from "@/app/use-preview-file";
+import previewStyles from "@/app/spot-preview.module.css";
 import { useI18n } from "@/app/i18n-provider";
 import { PreferenceControls } from "@/app/preference-controls";
 import { useCheckoutReturn } from "@/app/use-checkout-return";
@@ -172,6 +176,7 @@ type BidApiResponse = {
 };
 
 function BidDialog({
+  previewFile,
   spot,
   assetVersion,
   endpoint,
@@ -179,6 +184,7 @@ function BidDialog({
   onClose,
 }: {
   spot: Spot | null;
+  previewFile?: File | null;
   assetVersion?: string;
   endpoint: string;
   spots: Spot[];
@@ -193,7 +199,8 @@ function BidDialog({
   const bidContext = `${spot?.id ?? "closed"}-${spot?.minBid ?? 0}-${currency}`;
   const [bidInput, setBidInput] = useState(() => ({ context: bidContext, value: String(minimumDisplayBid) }));
   const bid = bidInput.context === bidContext ? bidInput.value : String(minimumDisplayBid);
-  const [logoName, setLogoName] = useState("");
+  const logoInput = usePreviewFile(previewFile);
+  const [logoName, setLogoName] = useState(previewFile?.name ?? "");
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
@@ -288,7 +295,7 @@ function BidDialog({
 
               <label className="upload-label" htmlFor="logo-upload">{t("common.logo")}</label>
               <label className="upload-zone" htmlFor="logo-upload">
-                <input id="logo-upload" name="logo" type="file" accept=".png,.jpg,.jpeg,.webp,.svg" onChange={(event) => setLogoName(event.target.files?.[0]?.name ?? "")} />
+                <input id="logo-upload" name="logo" ref={logoInput} type="file" accept=".png,.jpg,.jpeg,.webp,.svg" onChange={(event) => setLogoName(event.target.files?.[0]?.name ?? "")} />
                 <span className="upload-icon">⇧</span>
                 <strong>{logoName || t("home.uploadLogo")}</strong>
                 <small>{logoName ? t("home.logoReady") : t("home.logoFormats")}</small>
@@ -333,6 +340,9 @@ export function AuctionLandingPage({ campaign: initialCampaign, initialSnapshot 
     initialSnapshot ? "live" : "connecting",
   );
   const [selectedSpotId, setSelectedSpotId] = useState<number | null>(null);
+  const previewId = useSpotPreviewId();
+  const previewSpot = spots.find(spot => spot.id === previewId);
+  const [previewFile, setPreviewFile] = useState<File | null>(null);
   const [loadedFinalAssets, setLoadedFinalAssets] = useState<Set<string>>(() => new Set());
   const [failedFinalAssets, setFailedFinalAssets] = useState<Set<string>>(() => new Set());
   const spotLogoCache = useRef<SpotLogoCache | null>(null);
@@ -569,7 +579,7 @@ export function AuctionLandingPage({ campaign: initialCampaign, initialSnapshot 
                         <td data-label={t("common.size")}><span className={`size-tag size-tag--${spot.size.toLowerCase()}`}>{spot.size}</span>{spot.dimensions}</td>
                         <td data-label={t("common.brand")}>{spot.bids === 0 ? <span className="availability-pill">{t("common.available")}</span> : spot.website ? <a href={spot.website} target="_blank" rel="noreferrer"><Logo spot={spot} compact /></a> : <Logo spot={spot} compact />}</td>
                         <td data-label={spot.bids === 0 ? t("home.startingBid") : t("common.currentBid")}><strong>{compactMoney(spot.bids === 0 ? spot.minBid : spot.bid, currency, locale)}</strong><small>{spot.bids === 0 ? t("common.noBids") : `${spot.bids} ${spot.bids === 1 ? t("common.bid").toLowerCase() : t("common.bids")}`}</small></td>
-                        <td data-label={t("common.action")}><button disabled={!canBid || !canPlaceBid(spot)} className={`outbid-button ${spot.bids > 0 ? "outbid-button--outbid" : ""}`.trim()} onClick={() => setSelectedSpotId(spot.id)}>{closed ? t("laptop.closed") : !canPlaceBid(spot) ? t("common.bidLimitReached") : spot.bids === 0 ? t("common.placeBid") : t("common.outbid")}</button></td>
+                        <td data-label={t("common.action")}><button className={previewStyles.entry} disabled={!campaign} onClick={() => selectPreviewSpot(spot.id)}>{t("spot.preview")}</button><button disabled={!canBid || !canPlaceBid(spot)} className={`outbid-button ${spot.bids > 0 ? "outbid-button--outbid" : ""}`.trim()} onClick={() => setSelectedSpotId(spot.id)}>{closed ? t("laptop.closed") : !canPlaceBid(spot) ? t("common.bidLimitReached") : spot.bids === 0 ? t("common.placeBid") : t("common.outbid")}</button></td>
                       </tr>
                     ))}
                   </tbody>
@@ -765,13 +775,17 @@ export function AuctionLandingPage({ campaign: initialCampaign, initialSnapshot 
       </footer>
 
       <a className="floating-cta" href={CREATE_URL}>{t("common.listLaptopArrow")}</a>
+      {campaign && previewSpot && <SpotPreview key={`${campaign.slug}-${previewSpot.id}-${campaign.assetVersion ?? ""}`}
+        campaign={campaign} spot={previewSpot} spots={spots} canBid={canBid && canPlaceBid(previewSpot)} closed={closed}
+        onBid={file => { setPreviewFile(file); setSelectedSpotId(previewSpot.id); selectPreviewSpot(null); }} />}
       <BidDialog
+        previewFile={previewFile}
         assetVersion={campaign?.assetVersion}
         spots={spots}
         key={`${selectedSpot?.id ?? "closed"}-${campaign?.assetVersion ?? ""}`}
         spot={selectedSpot}
         endpoint={bidEndpoint}
-        onClose={() => setSelectedSpotId(null)}
+        onClose={() => { setSelectedSpotId(null); setPreviewFile(null); }}
       />
     </>
   );

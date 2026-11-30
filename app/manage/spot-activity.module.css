@@ -1,0 +1,8 @@
+.activity { grid-column: 1 / -1; min-width: 0; padding: .6rem 0; font-size: .85rem; }
+.activity summary { width: fit-content; cursor: pointer; font-weight: 650; }
+.activity p { margin: .75rem 0; color: var(--muted); }
+.activity table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.activity th, .activity td { padding: .55rem .25rem; border-bottom: 1px solid #8884; text-align: right; }
+.activity th:first-child { text-align: left; }
+.activity a { text-decoration: underline; text-underline-offset: .18em; }
+.activity button { margin-top: .65rem; padding: .35rem 0; border: 0; background: transparent; cursor: pointer; }
