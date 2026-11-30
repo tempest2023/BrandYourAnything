@@ -35,10 +35,12 @@ export function I18nProvider({
   children,
   initialLocale,
   initialCurrency,
+  automaticRefunds,
 }: {
   children: React.ReactNode;
   initialLocale: Locale;
   initialCurrency: Currency;
+  automaticRefunds: boolean;
 }) {
   const [locale, updateLocale] = useState(initialLocale);
   const [currency, updateCurrency] = useState(initialCurrency);
@@ -59,8 +61,13 @@ export function I18nProvider({
   }, []);
 
   const t = useCallback(
-    (key: TranslationKey, values?: TranslationValues) => translate(locale, key, values),
-    [locale],
+    (key: TranslationKey, values?: TranslationValues) => {
+      if (automaticRefunds && (key === "home.stripeDepositNote" || key === "laptop.stripeDeposit" || key === "home.faq.outbid.a" || key === "refund.pending")) {
+        return translate(locale, `${key}.automatic`, values);
+      }
+      return translate(locale, key, values);
+    },
+    [locale, automaticRefunds],
   );
 
   const formatDate = useCallback(

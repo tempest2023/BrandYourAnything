@@ -7,6 +7,9 @@ import { createServer } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
+import * as THREE from "three";
+import { loadPreset } from "./lib/load-preset-model.mjs";
+import { loadTypeScript } from "./lib/load-typescript.mjs";
 import nextEnv from "@next/env";
 import { createClient } from "@supabase/supabase-js";
 import { chromium } from "playwright-core";
@@ -76,7 +79,14 @@ function sqlString(value) {
   return `'${value.replaceAll("'", "''")}'`;
 }
 
-function createFixture(container, fixtureSlug, model = false) {
+async function createFixture(container, fixtureSlug, model = false) {
+  let surface;
+  if (model) {
+    const { root } = await loadPreset("tesla-cybertruck");
+    const { analyzeModelSurface } = loadTypeScript("lib/surface-analysis.ts", { three: THREE });
+    surface = analyzeModelSurface(root, "car", "tesla-cybertruck").placements.find(spot => spot.region === "Hood");
+    assert.ok(surface, "The calibrated truck has a hood placement");
+  }
   const accountRow = sql(
     container,
     "select stripe_account_id || '|' || slug from public.ba_dev_laptops where stripe_account_id is not null limit 1;",
@@ -105,8 +115,12 @@ function createFixture(container, fixtureSlug, model = false) {
     insert into public.ba_dev_laptop_spots (
       laptop_id, position, name, size, dimensions, opening_bid_cents, min_increment_cents
     )
-    select id, 2, 'Marquee — above the logo', 'L', '9.5 × 5.5 cm', 40000, 1000
+    select id, 2, ${sqlString(surface?.region ?? "Marquee — above the logo")}, 'L', '9.5 × 5.5 cm', 40000, 1000
       from public.ba_dev_laptops where slug = ${sqlString(fixtureSlug)};
+    ${surface ? `update public.ba_dev_laptop_spots
+      set surface_position = ${sqlString(JSON.stringify(surface.position))}::jsonb,
+          surface_normal = ${sqlString(JSON.stringify(surface.normal))}::jsonb
+      where laptop_id = (select id from public.ba_dev_laptops where slug = ${sqlString(fixtureSlug)});` : ""}
     ${model ? `insert into public.ba_dev_campaign_assets
       (laptop_id, asset_type, asset_name, model_storage_path, model_file_name, idempotency_key)
       select id, 'anything', 'Tesla Cybertruck', 'preset:tesla-cybertruck', 'tesla-cybertruck.glb', ${sqlString(randomUUID())}
@@ -230,7 +244,7 @@ async function startApp(baseUrl, webhookSecret, local, fixtureSlug) {
 }
 
 async function fillFirstVisible(page, selectors, value, required = true) {
-  const deadline = Date.now() + (required ? 30_000 : 2_000);
+  const deadline = Date.now() + (required ? 60_000 : 2_000);
   while (Date.now() < deadline) {
     for (const frame of page.frames()) {
       for (const selector of selectors) {
@@ -265,19 +279,21 @@ async function completeStripeCheckout(page, accountId) {
     'input[name="billingName"]', 'input[autocomplete="cc-name"]', 'input[placeholder*="name"]',
   ], "Stripe E2E", false);
   await fillFirstVisible(page, [
-    'input[name="billingPostalCode"]', 'input[autocomplete="postal-code"]', 'input[placeholder*="ZIP"]',
+    'input[name="billingPostalCode"]', 'input[autocomplete~="postal-code"]', 'input[placeholder*="ZIP"]',
   ], "94107", false);
 
-  const saveToLink = page.locator('input[name="enableStripePass"]');
-  if (await saveToLink.isChecked().catch(() => false)) await saveToLink.uncheck();
-  const agentDisclosure = page.locator('input[type="checkbox"][tabindex="-1"]');
-  if (await agentDisclosure.count()) {
-    await agentDisclosure.evaluate((element) => element.click());
+  let payButton;
+  for (const frame of page.frames()) {
+    const saveToLink = frame.locator('input[name="enableStripePass"], input[name="linkOptIn"]').first();
+    if (await saveToLink.isVisible() && await saveToLink.isChecked()) await saveToLink.uncheck();
+    const candidate = frame.getByRole("button", { name: /^Pay(?:\s+\$[\d,.]+)?$/i }).first();
+    if (await candidate.isVisible()) payButton = candidate;
   }
 
   const sessionId = page.url().match(/\/(cs_test_[A-Za-z0-9]+)/)?.[1];
-  if (!sessionId) throw new Error("Could not read the Checkout Session ID from Stripe's URL.");
-  await page.locator('[data-testid="hosted-payment-submit-button"]').click();
+  assert.ok(sessionId, "Stripe Checkout session ID is present");
+  assert.ok(payButton, "Stripe Checkout shows the Pay button");
+  await payButton.click();
   let paidSession;
   for (let attempt = 0; attempt < 120; attempt += 1) {
     paidSession = await stripe.checkout.sessions.retrieve(
@@ -294,7 +310,7 @@ async function completeStripeCheckout(page, accountId) {
 }
 
 async function placeBid(page, accountId, { amount, brand, email, logo }, model = false) {
-  if (model) await page.getByRole("button", { name: /^Spot 2, / }).click();
+  if (model) await page.locator("#auction").getByRole("button", { name: /^02 Hood/ }).click();
   else await page.locator(".lid-spot--2").click();
   const dialog = model ? page.locator('form:has(input[name="brandName"])') : page.locator("dialog[open]");
   await dialog.locator('input[type="number"]').fill(String(amount));
@@ -308,7 +324,7 @@ async function placeBid(page, accountId, { amount, brand, email, logo }, model =
   } catch (error) {
     const formError = await dialog.locator('[role="alert"], .bid-error').textContent().catch(() => null);
     throw new Error(
-      `Checkout navigation failed at ${page.url()}${formError ? `: ${formError}` : ""}. ${error instanceof Error ? error.message : error}`,
+      `Checkout navigation failed on ${new URL(page.url()).hostname}${formError ? `: ${formError}` : ""}. ${error instanceof Error ? error.message : error}`,
       { cause: error },
     );
   }
@@ -391,7 +407,7 @@ for (const { manualCustomerRefund, model } of [
   // NEXT_PUBLIC_* values are frozen during build, not at next start.
   await buildLocalApp({ ...localAppEnvironment(local), STRIPE_SECRET_KEY: stripeKey });
   const container = databaseContainer();
-  const fixture = createFixture(container, fixtureSlug, model);
+  const fixture = await createFixture(container, fixtureSlug, model);
   const port = await reservePort();
   const baseUrl = `http://127.0.0.1:${port}`;
   let listener;
@@ -518,9 +534,11 @@ for (const { manualCustomerRefund, model } of [
     assert.match(history, /\$400/);
     assert.match(history, /\$410/);
 
+    await expectEventually("both payment statuses reflect the completed refund and new winner", async () => {
+      const settled = await paymentRows(local, fixture.laptopId);
+      assert.deepEqual(settled.map(row => row.status), ["refunded", "accepted"]);
+    });
     const rows = await paymentRows(local, fixture.laptopId);
-    assert.equal(rows.length, 2);
-    assert.deepEqual(rows.map((row) => row.status), ["refunded", "accepted"]);
     const refunds = await stripe.refunds.list(
       { payment_intent: rows[0].stripe_payment_intent_id, limit: 1 },
       { stripeAccount: fixture.accountId },

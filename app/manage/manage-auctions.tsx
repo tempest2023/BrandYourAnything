@@ -28,6 +28,7 @@ type AuctionSummary = {
   title: string;
   status: "published" | "closed";
   closesAt: string;
+  deliveryOpen: boolean;
   createdAt: string;
   claimedByAccount: boolean;
   browserRecoveryEnabled: boolean;
@@ -581,6 +582,9 @@ export function ManageAuctions() {
                     </div>
                     <div className={styles.rowActions}>
                       <Link className="text-link" href={auctionPath(view.auction.slug)}>Open ↗</Link>
+                      {view.auction.deliveryOpen && (
+                        <Link className="text-link" href={`/${view.auction.slug}/delivery`}>Placement delivery →</Link>
+                      )}
                       {!view.auction.paymentsEnabled && view.auction.status === "published" && (
                         <button type="button" className="outbid-button" disabled={busySlug === view.auction.slug} onClick={() => void connectStripe(view)}>
                           {view.auction.stripeConnected ? "Continue" : "Set up"}

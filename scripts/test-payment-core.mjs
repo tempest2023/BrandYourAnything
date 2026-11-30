@@ -236,6 +236,7 @@ test("payment service and real local PostgreSQL preserve payment invariants", { 
       const parameters = fake.state.sessions.get(result.sessionId).params;
       assert.equal(parameters.line_items[0].price_data.unit_amount, 2000);
       assert.equal(parameters.payment_intent_data.application_fee_amount, 1000);
+      assert.match(parameters.custom_text.submit.message, /refund is initiated automatically/);
       assert.match(parameters.custom_text.submit.message, /remaining 80% is not collected automatically/);
       assert.equal((await bids(f)).length, 0, "The deposit must actually be paid before a bid is recorded");
     });
@@ -576,7 +577,9 @@ test("payment service and real local PostgreSQL preserve payment invariants", { 
         "@/lib/refund-policy": { AUTOMATIC_REFUNDS_ENABLED: false },
         "@/lib/stripe-bid-repository": repository });
       const f = await fixture();
-      const first = await checkout(f, input()); fake.pay(first.sessionId);
+      const first = await manual.createLaptopBidCheckout(f.slug, input(), null, "http://localhost:3000");
+      assert.match(fake.state.sessions.get(first.sessionId).params.custom_text.submit.message, /refund manually/);
+      fake.pay(first.sessionId);
       await service.fulfillCheckoutSession(first.sessionId);
       const refundsBefore = fake.state.refundCreates;
       const second = await checkout(f, input(41000)); fake.pay(second.sessionId);

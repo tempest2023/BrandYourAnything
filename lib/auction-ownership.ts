@@ -28,6 +28,7 @@ export type OwnedAuctionSummary = {
   title: string;
   status: "published" | "closed";
   closesAt: string;
+  deliveryOpen: boolean;
   createdAt: string;
   claimedByAccount: boolean;
   browserRecoveryEnabled: boolean;
@@ -60,6 +61,7 @@ function toSummary(row: OwnedCampaignRow): OwnedAuctionSummary {
     title: row.title,
     status: row.status,
     closesAt: row.auction_closes_at,
+    deliveryOpen: row.status === "closed" || Date.parse(row.auction_closes_at) <= Date.now(),
     createdAt: row.created_at,
     claimedByAccount: Boolean(row.owner_user_id),
     browserRecoveryEnabled: Boolean(row.manager_key_hash),

@@ -41,6 +41,9 @@ function contextError(error: unknown): never {
 }
 
 function checkoutParameters(payment: LaptopBidPayment, context: StripeBidContext, returnOrigin: string): Stripe.Checkout.SessionCreateParams {
+  const refundMessage = AUTOMATIC_REFUNDS_ENABLED
+    ? "If you are outbid or the bid cannot be accepted, a refund is initiated automatically and may take time."
+    : "If you are outbid or the bid cannot be accepted, our team processes your refund manually.";
   const returnUrl = new URL("/" + encodeURIComponent(context.slug), returnOrigin);
   const successUrl = new URL(returnUrl);
   successUrl.searchParams.set("payment", "success");
@@ -60,7 +63,7 @@ function checkoutParameters(payment: LaptopBidPayment, context: StripeBidContext
     } }],
     metadata,
     payment_intent_data: { application_fee_amount: Math.min(payment.depositAmountCents, Math.round(payment.bidAmountCents * 0.1)), metadata },
-    custom_text: { submit: { message: "This charges a 20% bid deposit now. If you are outbid or the bid cannot be accepted, a refund is initiated automatically and may take time. The remaining 80% is not collected automatically." } },
+    custom_text: { submit: { message: `This charges a 20% bid deposit now. ${refundMessage} The remaining 80% is not collected automatically.` } },
   };
 }
 

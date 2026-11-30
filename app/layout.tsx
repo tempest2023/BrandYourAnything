@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { I18nProvider } from "@/app/i18n-provider";
 import { LOCALE_COOKIE, localeTag, normalizeLocale } from "@/lib/i18n";
 import { CURRENCY_COOKIE, normalizeCurrency } from "@/lib/money";
+import { AUTOMATIC_REFUNDS_ENABLED } from "@/lib/refund-policy";
 import { SITE_URL } from "@/lib/site";
 
 import "./globals.css";
@@ -41,7 +42,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang={localeTag(locale)} data-scroll-behavior="smooth" suppressHydrationWarning>
       <body>
-        <I18nProvider initialLocale={locale} initialCurrency={currency}>
+        <I18nProvider initialLocale={locale} initialCurrency={currency} automaticRefunds={AUTOMATIC_REFUNDS_ENABLED}>
           {children}
         </I18nProvider>
       </body>

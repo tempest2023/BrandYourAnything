@@ -45,7 +45,7 @@ function metadataString(metadata: Record<string, unknown>, keys: string[]) {
   return "";
 }
 
-async function requireUser(request: Request) {
+export async function requireUser(request: Request) {
   const token = getBearerToken(request);
   const { data, error } = await getSupabaseAdmin().auth.getUser(token);
 

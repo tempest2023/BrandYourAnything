@@ -1,0 +1,32 @@
+.page { max-width: 960px; margin: 0 auto; padding: 0 36px 72px; color: #202421; }
+.page nav, .refresh, .links, .meta, .spot, .selector { display: flex; align-items: center; gap: 12px; }
+.page nav { justify-content: space-between; padding: 22px 0; border-bottom: 1px solid #d9ddd7; font-size: .88rem; }
+.page nav span { font-weight: 700; }
+.page a { color: inherit; text-underline-offset: 4px; }
+.heading, .gate { padding: 42px 0 24px; }
+.heading > p { margin: 0 0 8px; color: #53635a; font-weight: 600; }
+.page h1 { margin: 0; font-size: clamp(2.3rem, 6vw, 4rem); line-height: 1.03; letter-spacing: -.058em; }
+.page h2 { font-size: 1.35rem; line-height: 1.2; letter-spacing: -.035em; margin: 0; }
+.page p, .page small { line-height: 1.5; }
+.meta, .selector, .page small, .page dt, .refresh { font-size: .85rem; color: #49594e; }
+.meta { margin-top: 16px; }.meta span { padding: 4px 10px; border-radius: 20px; background: #e3eee1; color:#27492f; font-weight: 650; }.meta i { background: #9ba99e; border-radius: 50%; width: 4px; height: 4px; }
+.selector { margin-bottom: 14px; } .selector select { min-width: 0; padding: 8px; max-width: 75%; border: 1px solid #c7d1c8; border-radius: 6px; background: white; }
+.summary { padding: 24px; background: #edf3eb; border: 1px solid #d7e1d5; border-radius: 16px; }
+.spot > span { display: grid; place-items: center; background: #315643; color: white; height: 44px; width: 44px; flex: none; border-radius: 10px; font-variant-numeric: tabular-nums; }
+.spot p { margin: 2px 0 0; } .summary dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; border-top: 1px solid #ccd8cb; padding-top: 18px; margin: 18px 0 8px; }
+.summary dd { margin: 4px 0; font-size: clamp(1rem, 2.8vw, 1.65rem); font-weight: 650; letter-spacing: -.04em; }
+.summary > p { margin: 4px 0 0; color: #47534a; font-size: .87rem; }
+.workflow { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+.workflow section, .receipt { min-width: 0; padding: 22px; border: 1px solid #d9ddd7; border-radius: 14px; background: #fff; }
+.workflow p, .gate p, .receipt p { margin: 8px 0 12px; color: #48524a; }
+.imageBox { display: grid; place-items: center; height: 165px; border: 1px solid #e0e4dd; background: #f6f8f5; border-radius: 8px; margin: 12px 0; overflow: hidden; }
+.imageBox img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.page button, .fileButton { display: inline-flex; position: relative; cursor: pointer; border: 0; padding: 10px 15px; border-radius: 8px; background: #244734; color: white; font: inherit; font-weight: 600; font-size: .9rem; }
+.fileButton { overflow: hidden; }.fileButton input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }.fileButton:focus-within { outline: 3px solid #538b68; outline-offset: 2px; }
+.upload { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; } .page button:disabled { opacity: .55; cursor: wait; }
+.receipt { margin-top: 16px; }.receipt p { margin-bottom: 0; }.refresh { justify-content: space-between; margin-top: 16px; }.refresh button { background: transparent; color: #3e5848; border: 1px solid #c6cec6; }
+.page { overflow-wrap: anywhere; }.gate { max-width: 580px; }.gate p { margin: 20px 0; }
+@media (max-width: 620px) {
+  .page { padding: 0 18px 40px; }.heading { padding-top: 28px; }.workflow { grid-template-columns: 1fr; }
+  .summary, .workflow section, .receipt { padding: 16px; }.summary dl { grid-template-columns: 1fr; gap: 6px; }.summary dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }.summary dd { margin: 0; }
+}
