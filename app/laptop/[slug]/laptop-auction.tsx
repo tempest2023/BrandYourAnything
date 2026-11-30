@@ -295,7 +295,7 @@ export function LaptopAuction({ initialSnapshot }: { initialSnapshot: AuctionCam
         <div className={styles.lidWrap}>
           {isPhoto ? (
             snapshot.campaign.photoUrl ? <PhotoStage src={snapshot.campaign.photoUrl} label={snapshot.campaign.assetName}
-              spots={snapshot.spots} selectedId={selectedSpotId} onSelect={setSelectedSpotId} /> : <p role="status">{t("laptop.photoUnavailable")}</p>
+              spots={snapshot.spots} selectedId={selectedSpotId} onSelect={selectSpot} /> : <p role="status">{t("laptop.photoUnavailable")}</p>
           ) : isAnything && snapshot.campaign.modelUrl ? (
             <ModelStage
               sourceUrl={snapshot.campaign.modelUrl}
@@ -408,7 +408,11 @@ export function LaptopAuction({ initialSnapshot }: { initialSnapshot: AuctionCam
           setHandoff({ id: previewSpot.id, file, key: Date.now() });
           setSelectedSpotId(previewSpot.id);
           selectPreviewSpot(null);
-          requestAnimationFrame(() => bidColumn.current?.querySelector("input")?.focus());
+          requestAnimationFrame(() => {
+            if (!bidColumn.current?.contains(document.activeElement)) {
+              bidColumn.current?.querySelector("input")?.focus();
+            }
+          });
         }} />}
       <footer className={styles.footer}>
         <p>{t(isAnything ? "laptop.anythingFooter" : "laptop.wantPage")}</p>

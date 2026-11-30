@@ -16,12 +16,9 @@ import styles from "./spot-preview.module.css";
 
 const ModelStage = dynamic(() => import("./model-stage").then(module => module.ModelStage), { ssr: false });
 
-// Photo listings supply normalized coordinates in the same public spot snapshot.
-type Placement = Spot & { photoRect?: { x: number; y: number; width: number; height: number } };
-
 export function SpotPreview({ campaign, spot, spots, canBid, closed, onBid }: {
-  campaign: AuctionCampaign & { displayMonths?: number };
-  spot: Placement;
+  campaign: AuctionCampaign;
+  spot: Spot;
   spots: Spot[];
   canBid: boolean;
   closed: boolean;

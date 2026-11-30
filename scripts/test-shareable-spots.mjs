@@ -181,7 +181,7 @@ test("shareable spots, preview artwork, and owner conversion counts", { timeout:
       assert.equal(await dialog.getByRole("button", { name: "Bidding is closed" }).isDisabled(), true);
     });
 
-    if (process.env.SPOT_PHOTO === "1") await t.test("published photo rectangle, structured duration and mobile preview", async () => {
+    await t.test("published photo rectangle, structured duration and mobile preview", async () => {
       const slug = "studio-photo-" + suffix;
       const rect = { x: 0.45, y: 0.34, width: 0.3, height: 0.17 };
       const fields = new FormData();
@@ -224,9 +224,11 @@ test("shareable spots, preview artwork, and owner conversion counts", { timeout:
       assert.equal(await form.locator("input[name=logo]").evaluate(el => el.files[0].name), artwork.name);
       await form.locator("input[name=brandName]").fill("Northline");
       await form.locator("input[name=email]").fill("buyer@example.test");
-      const confirmation = page.waitForResponse(r => r.url().includes("/api/stripe/checkout/"));
-      await form.locator("button[type=submit]").click();
-      assert.equal((await confirmation).status(), 200);
+      const checkout = page.waitForResponse(r => r.url().endsWith("/bids/checkout"));
+      await form.locator('button[type=submit]').click();
+      const created = await checkout;
+      assert.equal(created.status(), 201);
+      await page.locator(".payment-notice--accepted").waitFor();
       const row = (await counts({ api: origin + "/api/auctions/" + slug }))[0];
       assert.deepEqual([row.opens, row.try_ons, row.deposits], [1, 1, 1]);
       await page.setViewportSize({ width: 1280, height: 900 });
