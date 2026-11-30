@@ -11,6 +11,7 @@ export type AuctionCampaign = {
   story: string;
   objectName: string;
   assetType: CampaignAssetType;
+  displayMonths?: number;
   assetName: string;
   ownerName: string;
   goal: number;
@@ -43,6 +44,7 @@ export type CreateAuctionInput = {
   minIncrementCents: number;
   spotLayout: SpotLayoutItem[];
   assetType: CampaignAssetType;
+  displayMonths?: number;
   assetName: string;
   modelStoragePath: string | null;
   modelFileName: string | null;

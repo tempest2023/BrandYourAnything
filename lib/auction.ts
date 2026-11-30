@@ -1,3 +1,4 @@
+import type { PhotoRect } from "@/lib/photo-placement";
 export type { Currency } from "@/lib/money";
 import type { SurfaceVector } from "@/lib/surface-spots";
 export type SpotSize = "S" | "M" | "L";
@@ -12,6 +13,7 @@ export type Spot = {
   minBid: number;
   bids: number;
   logoCover?: true;
+  photoRect?: PhotoRect;
   logo?: string;
   // Stable identity of the uploaded logo object. The signed `logo` URL is
   // re-minted on every render, so clients use this key to tell a re-signed URL

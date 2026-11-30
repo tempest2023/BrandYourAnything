@@ -37,7 +37,7 @@ export default async function PublicLaptopPage({
   const { slug } = await params;
   const snapshot = await getAuctionSnapshot(slug);
   if (!snapshot) notFound();
-  return snapshot.campaign.assetType === "anything"
+  return snapshot.campaign.assetType !== "laptop"
     ? <LaptopAuction initialSnapshot={snapshot} />
     : <AuctionLandingPage campaign={snapshot.campaign} initialSnapshot={snapshot} />;
 }

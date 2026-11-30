@@ -1,0 +1,34 @@
+.page { max-width: 82rem; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 4rem) 4rem; }
+.page nav { display: flex; align-items: center; justify-content: space-between; padding: 1.15rem 0; border-bottom: 1px solid var(--hairline); font-size: .875rem; }
+.wordmark { font-size: 1.15rem; font-weight: 720; letter-spacing: -.045em; }
+.page header, .success { padding: clamp(2rem, 5vw, 4rem) 0 1rem; }
+.page h1 { margin-bottom: .45rem; font-size: clamp(2.1rem, 5vw, 4.5rem); letter-spacing: -.065em; line-height: 1.05; }
+.page h2 { font-size: 1.25rem; letter-spacing: -.035em; margin-bottom: .85rem; }
+.page p, .page small { color: var(--ink-2); }
+.columns { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(18rem, .85fr); padding: 0; border: 0; margin: 0; gap: clamp(1rem, 4vw, 4rem); align-items: start; min-width: 0; }
+.canvasPanel, .listing { min-width: 0; border-top: 2px solid var(--ink); padding: 1.1rem 0; }
+.canvasPanel > small { display: block; margin: .5rem 0 1rem; }
+.canvasPanel p { margin: .75rem 0; font-size: .9rem; }
+.upload, .secondary, .primary { position: relative; display: inline-block; width: fit-content; padding: .65rem 1rem; border-radius: .6rem; font: 600 .9rem/1.25 system-ui, sans-serif; cursor: pointer; }
+.secondary, .upload { border: 1px solid var(--hairline); background: var(--surface-raised); }
+.upload:focus-within { outline: 2px solid var(--blue); }
+.upload input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.primary { background: var(--ink); color: white; border: 0; }
+.primary:disabled { opacity: .45; }
+.editor { margin-top: 1.2rem; border-top: 1px solid var(--hairline); padding-top: 1rem; }
+.listing { display: grid; gap: .85rem; }
+.listing h2 { margin: 0; }
+.listing label, .editor label { display: grid; gap: .3rem; font-size: .8rem; font-weight: 600; }
+.listing input, .editor input, .listing textarea, .listing select { width: 100%; min-width: 0; border: 1px solid var(--hairline); border-radius: .5rem; padding: .55rem .65rem; background: white; font: 400 1rem/1.35 system-ui, sans-serif; color: var(--ink); }
+.listing textarea { min-height: 5rem; resize: vertical; }
+.pair, .coords { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+.coords { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: .75rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1rem; }
+.chips button { border: 1px solid var(--hairline); border-radius: 5rem; background: white; padding: .35rem .75rem; cursor: pointer; }
+.chips button[aria-pressed="true"] { color: white; background: var(--ink); }
+.remove { border: 0; padding: .7rem 0; text-decoration: underline; cursor: pointer; background: transparent; }
+.page [role="alert"] { color: var(--danger); }
+@media (max-width: 46rem) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+  .coords { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

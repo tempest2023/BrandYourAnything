@@ -38,6 +38,7 @@ type CampaignRow = {
   photo_storage_path: string | null;
   created_at: string;
   spot_layout: SpotLayoutItem[] | null;
+  display_months: number | null;
 };
 
 type CampaignSpotRow = {
@@ -96,7 +97,7 @@ export async function getAuctionSnapshot(slug: string): Promise<AuctionCampaignS
   const supabase = getSupabaseAdmin();
   const { data: campaignData, error: campaignError } = await supabase
     .from(getCampaignTable("campaigns"))
-    .select("id,slug,status,stripe_account_id,stripe_charges_enabled,stripe_payouts_enabled,owner_name,title,tagline,story,laptop_model,goal_cents,auction_closes_at,photo_storage_path,created_at,spot_layout")
+    .select("id,slug,status,stripe_account_id,stripe_charges_enabled,stripe_payouts_enabled,owner_name,title,tagline,story,laptop_model,goal_cents,auction_closes_at,photo_storage_path,created_at,spot_layout,display_months:publish_parameters->displayMonths")
     .eq("slug", slug.toLowerCase())
     .in("status", ["published", "closed"])
     .maybeSingle();
@@ -130,7 +131,7 @@ export async function getAuctionSnapshot(slug: string): Promise<AuctionCampaignS
   if (assetResult.error) throw assetResult.error;
 
   const asset = assetResult.data as CampaignAssetRow | null;
-  const assetType: CampaignAssetType = asset?.asset_type === "anything" ? "anything" : "laptop";
+  const assetType: CampaignAssetType = asset?.asset_type ?? "laptop";
   const assetName = asset?.asset_name || campaign.laptop_model;
   const presetModel = getPresetModelFromStoragePath(asset?.model_storage_path);
   const modelUrl = presetModel?.publicPath || (asset?.model_storage_path
@@ -156,6 +157,7 @@ export async function getAuctionSnapshot(slug: string): Promise<AuctionCampaignS
       bids: spot.bid_count,
       ...(assetType === "laptop" && campaign.spot_layout?.find((entry) => entry.id === spot.position)?.logoCover
         ? { logoCover: true as const } : {}),
+      ...(assetType === "photo" ? { photoRect: campaign.spot_layout?.find(entry => entry.id === spot.position)?.photoRect } : {}),
       ...(logoUrls[index] ? { logo: logoUrls[index] } : {}),
       ...(logoUrls[index] && spot.current_logo_storage_path
         ? { logoKey: spot.current_logo_storage_path } : {}),
@@ -185,6 +187,7 @@ export async function getAuctionSnapshot(slug: string): Promise<AuctionCampaignS
       story: campaign.story,
       objectName: campaign.laptop_model,
       assetType,
+      ...(assetType === "photo" && campaign.display_months ? { displayMonths: campaign.display_months } : {}),
       assetName,
       ownerName: campaign.owner_name,
       goal: campaign.goal_cents / 100,

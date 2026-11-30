@@ -24,7 +24,7 @@ export const BRAND_MODEL_ALLOWED_MIME_TYPES = [
 
 export const BRAND_MODEL_ACCEPT = BRAND_MODEL_FORMATS.map((format) => `.${format}`).join(",");
 
-export type CampaignAssetType = "laptop" | "anything";
+export type CampaignAssetType = "laptop" | "anything" | "photo";
 
 export type UploadedBrandModel = {
   storagePath: string;
